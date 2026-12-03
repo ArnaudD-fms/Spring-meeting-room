@@ -9,4 +9,8 @@ import java.util.List;
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
     List<Reservation> findByMeetingRoomName(String name);
+    List<Reservation> findByStartDateTimeGreaterThanEqualAndStartDateTimeLessThan(
+            LocalDateTime start,
+            LocalDateTime end
+    );
 }

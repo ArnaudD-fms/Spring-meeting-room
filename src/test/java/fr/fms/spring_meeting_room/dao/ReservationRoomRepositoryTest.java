@@ -2,11 +2,13 @@ package fr.fms.spring_meeting_room.dao;
 
 import fr.fms.spring_meeting_room.entities.MeetingRoom;
 import fr.fms.spring_meeting_room.entities.Reservation;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -21,39 +23,68 @@ class ReservationRepositoryTest {
     @Autowired
     private TestEntityManager entityManager;
 
-    @Test
-    void shouldFindReservationsByMeetingRoomName() {
-        // Given : préparation des données
-        MeetingRoom roomA = new MeetingRoom();
-        roomA.setName("Salle A");
-        entityManager.persist(roomA);
+    private MeetingRoom roomA;
+    private MeetingRoom roomB;
+    private Reservation reservation1;
+    private Reservation reservation2;
+    private Reservation reservation3;
 
-        MeetingRoom roomB = new MeetingRoom();
-        roomB.setName("Salle B");
-        entityManager.persist(roomB);
+    private MeetingRoom createMeetingRoom(String name) {
+        MeetingRoom room = new MeetingRoom();
+        room.setName(name);
 
-        Reservation reservation1 = new Reservation();
-        reservation1.setMeetingRoom(roomA);
-        reservation1.setStartDateTime(
-                LocalDateTime.of(2026, 12, 10, 9, 0)
-        );
-        reservation1.setEndDateTime(
+        entityManager.persist(room);
+
+        return room;
+    }
+
+    private Reservation createReservation(
+            MeetingRoom room,
+            LocalDateTime start,
+            LocalDateTime end
+    ) {
+        Reservation reservation = new Reservation();
+
+        reservation.setMeetingRoom(room);
+        reservation.setStartDateTime(start);
+        reservation.setEndDateTime(end);
+
+        entityManager.persist(reservation);
+
+        return reservation;
+    }
+
+    @BeforeEach
+    void setUp() {
+        roomA = createMeetingRoom("Salle A");
+        roomB = createMeetingRoom("Salle B");
+
+        reservation1 = createReservation(
+                roomA,
+                LocalDateTime.of(2026, 12, 10, 9, 0),
                 LocalDateTime.of(2026, 12, 10, 10, 0)
         );
-        entityManager.persist(reservation1);
 
-        Reservation reservation2 = new Reservation();
-        reservation2.setMeetingRoom(roomA);
-        reservation2.setStartDateTime(
-                LocalDateTime.of(2026, 12, 10, 14, 0)
-        );
-        reservation2.setEndDateTime(
+        reservation2 = createReservation(
+                roomA,
+                LocalDateTime.of(2026, 12, 10, 14, 0),
                 LocalDateTime.of(2026, 12, 10, 15, 0)
         );
-        entityManager.persist(reservation2);
+
+        reservation3 = createReservation(
+                roomB,
+                LocalDateTime.of(2026, 12, 11, 9, 0),
+                LocalDateTime.of(2026, 12, 11, 10, 0)
+        );
 
         entityManager.flush();
         entityManager.clear();
+    }
+
+    @Test
+    void shouldFindReservationsByMeetingRoomName() {
+        // Given : préparation des données
+        String roomName = roomA.getName();
 
         // When : exécution de la requête
         List<Reservation> results =
@@ -61,13 +92,37 @@ class ReservationRepositoryTest {
                         roomA.getName()
                 );
         // Then : vérification des résultats
-        assertThat(results).hasSize(2);
+        assertThat(results)
+                .extracting(Reservation::getId)
+                .containsExactlyInAnyOrder(
+                        reservation1.getId(),
+                        reservation2.getId()
+                );
 
-        assertThat(results.getFirst().getId())
-                .isEqualTo(reservation1.getId());
+    }
 
-        assertThat(results.get(1).getId())
-                .isEqualTo(reservation2.getId());
+    @Test
+    void shouldFindReservationByDate() {
+        // Given
+        LocalDate date = LocalDate.of(2026, 12, 10);
 
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = date.plusDays(1).atStartOfDay();
+
+        // When
+        List<Reservation> results =
+                reservationRepository
+                        .findByStartDateTimeGreaterThanEqualAndStartDateTimeLessThan(
+                                start,
+                                end
+                        );
+
+        // Then
+        assertThat(results)
+                .extracting(Reservation::getId)
+                .containsExactlyInAnyOrder(
+                        reservation1.getId(),
+                        reservation2.getId()
+                );
     }
 }
