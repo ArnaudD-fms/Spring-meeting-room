@@ -4,6 +4,9 @@ import fr.fms.spring_meeting_room.entities.MeetingRoom;
 import fr.fms.spring_meeting_room.entities.Reservation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
@@ -57,7 +60,9 @@ class ReservationRepositoryTest {
     @BeforeEach
     void setUp() {
         roomA = createMeetingRoom("Salle A");
+        roomA.setCapacity(30);
         roomB = createMeetingRoom("Salle B");
+        roomB.setCapacity(50);
 
         reservation1 = createReservation(
                 roomA,
@@ -123,6 +128,32 @@ class ReservationRepositoryTest {
                 .containsExactlyInAnyOrder(
                         reservation1.getId(),
                         reservation2.getId()
+                );
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "20, 3",
+            "40, 1",
+            "60, 0"
+    })
+    void shouldFindReservationByMeetingRoomCapacity(
+            int minCapacity,
+            int expectedCount
+    ) {
+        // When
+        List<Reservation> results =
+                reservationRepository
+                        .findByMeetingRoomCapacityGreaterThanEqual(
+                                minCapacity
+                        );
+
+        // Then
+        assertThat(results).hasSize(expectedCount);
+
+        assertThat(results)
+                .allMatch(r ->
+                        r.getMeetingRoom().getCapacity() >= minCapacity
                 );
     }
 }

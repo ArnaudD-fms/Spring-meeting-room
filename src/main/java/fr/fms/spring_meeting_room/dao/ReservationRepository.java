@@ -13,4 +13,5 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             LocalDateTime start,
             LocalDateTime end
     );
+    List<Reservation> findByMeetingRoomCapacityGreaterThanEqual(int minCapacity);
 }
